@@ -34,7 +34,12 @@
     engine: document.getElementById('engine'),
     background: document.getElementById('background'),
     milestonesTable: document.getElementById('milestones-table'),
-    grindTable: document.getElementById('grind-table')
+    grindTable: document.getElementById('grind-table'),
+    extrasTable: document.getElementById('extras-table'),
+    editButton: document.getElementById('edit-button'),
+    saveButton: document.getElementById('save-button'),
+    cancelButton: document.getElementById('cancel-button'),
+    extrasButtonCard: document.getElementById('extras-button-card')
   };
   
   function saveState() {
@@ -94,14 +99,149 @@
   function cycleSelection(key, values) {
     STATE[key] = getNextElement(values, STATE[key]);
   }
+
+  function getAllEditables() {
+    const milestonesEditables = DOM.milestonesTable.querySelectorAll('td[editable]');
+    const grindEditables = DOM.grindTable.querySelectorAll('td[editable]');
+    const extrasEditables = DOM.extrasTable.querySelectorAll('td[editable]');
+
+    return [...milestonesEditables, ...grindEditables, ...extrasEditables];
+  }
+
+  function disableSelectors() {
+    DOM.mode.parentElement.setAttribute('disabled', 'true');
+    DOM.track.parentElement.setAttribute('disabled', 'true');
+    DOM.category.parentElement.setAttribute('disabled', 'true');
+    DOM.engine.parentElement.setAttribute('disabled', 'true');
+  }
+
+  function enableSelectors() {
+    DOM.mode.parentElement.removeAttribute('disabled');
+    DOM.track.parentElement.removeAttribute('disabled');
+    DOM.category.parentElement.removeAttribute('disabled');
+    DOM.engine.parentElement.removeAttribute('disabled');
+  }
+
+  function startEditMode() {
+    DOM.saveButton.classList.remove('d-none');
+    DOM.cancelButton.classList.remove('d-none');
+    DOM.editButton.classList.add('d-none');
+
+    disableSelectors();
+
+    const editables = getAllEditables();
+
+    const setEditables = (td) => {
+      const span = td.querySelector('span');
+      const inputs = td.querySelectorAll('input');
+      const editDiv = td.querySelector('div');
+
+      inputs.forEach((input, index) => {
+        input.value = formatTimeMask(span.textContent.split(' + ')[index]);
+        input.maxLength = input.value[0] === '-' ? 8 : 7;
+      });
   
-  function resetCategoryAndEngine() {
-    STATE.selectedCategory = Category.AllSkips;
-    STATE.selectedEngine = Engine.AllEngines;
+      span.style.display = 'none';
+      editDiv.style.display = 'flex';
+    };
+
+    editables.forEach(setEditables);
+  }
+
+  function saveEditModeChanges() {
+    DOM.saveButton.classList.add('d-none');
+    DOM.cancelButton.classList.add('d-none');
+    DOM.editButton.classList.remove('d-none');
+
+    enableSelectors();
+
+    const milestonesEditables = DOM.milestonesTable.querySelectorAll('td[editable]');
+    const grindEditables = DOM.grindTable.querySelectorAll('td[editable]');
+    const extrasEditables = DOM.extrasTable.querySelectorAll('td[editable]');
+
+    milestonesEditables.forEach((td) => {
+      const span = td.querySelector('span');
+      const inputs = td.querySelectorAll('input');
+      const editDiv = td.querySelector('div');
+      const type = td.getAttribute('data-type');
+      const runType = td.getAttribute('data-run-type');
+
+      const parsedTime = parseTimeInput(inputs[0].value);
+
+      saveTime({
+        mode: STATE.selectedMode,
+        track: STATE.selectedTrack,
+        category: STATE.selectedCategory,
+        engine: STATE.selectedEngine,
+        runType,
+        type,
+        time: parsedTime === 0 ? null : parsedTime,
+      });
+
+      span.textContent = parsedTime === 0 ? '-:--.--' : inputs[0].value;
+      span.style.display = 'block';
+      editDiv.style.display = 'none';
+    });
+
+    grindEditables.forEach((td) => {
+      const span = td.querySelector('span');
+      const inputs = td.querySelectorAll('input');
+      const editDiv = td.querySelector('div');
+      const type = td.getAttribute('data-type');
+
+      const parsedTime = parseTimeInput(inputs[0].value);
+      const parsedTime2 = parseTimeInput(inputs[1]?.value);
+
+      saveTime({
+        mode: STATE.selectedMode,
+        track: STATE.selectedTrack,
+        category: STATE.selectedCategory,
+        engine: STATE.selectedEngine,
+        type,
+        time: type === 'bestPace' 
+          ? [parsedTime === 0 ? null : parsedTime, parsedTime2 === 0 ? null : parsedTime2] 
+          : (parsedTime === 0 ? null : parsedTime),
+      });
+
+      span.textContent = type === 'bestPace'
+        ? (formatPace([parsedTime === 0 ? null : parsedTime, parsedTime2 === 0 ? null : parsedTime2]))
+        : (parsedTime === 0 ? '-:--.--' : inputs[0].value);
+
+      span.style.display = 'block';
+      editDiv.style.display = 'none';
+    });
+
+    extrasEditables.forEach((td) => {
+      // TODO: implement extra editable save function
+    });
+  }
+
+  function quitEditMode() {
+    DOM.saveButton.classList.add('d-none');
+    DOM.cancelButton.classList.add('d-none');
+    DOM.editButton.classList.remove('d-none');
+
+    enableSelectors();
+
+    const editables = getAllEditables();
+
+    const quitEditables = (td) => {
+      const span = td.querySelector('span');
+      const editDiv = td.querySelector('div');
+
+      span.style.display = 'block';
+      editDiv.style.display = 'none';
+    };
+
+    editables.forEach(quitEditables);
   }
   
   function loadEvents() {
     DOM.mode.parentElement.onclick = () => {
+      if (DOM.mode.parentElement.hasAttribute('disabled')) {
+        return;
+      }
+
       cycleSelection('selectedMode', getCurrentModes());
       STATE.selectedCategory = getCurrentCategories()[0];
       STATE.selectedEngine = getCurrentEngines()[0];
@@ -109,6 +249,10 @@
     };
   
     DOM.track.parentElement.onclick = () => {
+      if (DOM.track.parentElement.hasAttribute('disabled')) {
+        return;
+      }
+
       cycleSelection('selectedTrack', getCurrentTracks());
       STATE.selectedCategory = getCurrentCategories()[0];
       STATE.selectedEngine = getCurrentEngines()[0];
@@ -116,14 +260,34 @@
     };
   
     DOM.category.parentElement.onclick = () => {
+      if (DOM.category.parentElement.hasAttribute('disabled')) {
+        return;
+      }
+
       cycleSelection('selectedCategory', getCurrentCategories())
       STATE.selectedEngine = getCurrentEngines()[0];
       commit();
     };
   
     DOM.engine.parentElement.onclick = () => {
+      if (DOM.engine.parentElement.hasAttribute('disabled')) {
+        return;
+      }
+
       cycleSelection('selectedEngine', getCurrentEngines());
       commit();
+    };
+
+    DOM.editButton.onclick = () => {
+      startEditMode();
+    };
+
+    DOM.saveButton.onclick = () => {
+      saveEditModeChanges();
+    };
+
+    DOM.cancelButton.onclick = () => {
+      quitEditMode();
     };
   }
   
@@ -240,20 +404,6 @@
     writeStorage(DATA_KEY, STATE.data);
   }
   
-  function closeActiveEdits() {
-    document.querySelectorAll('td').forEach((el) => {
-      const toggleButton = el.querySelector('button');
-      const editDiv = el.querySelector('div');
-  
-      if (!toggleButton || !editDiv) {
-        return;
-      }
-  
-      editDiv.style.display = 'none';
-      toggleButton.style.display = 'block';
-    });
-  }
-  
   function createSpan(className, text) {
     const span = document.createElement('span');
     span.classList = className;
@@ -278,75 +428,33 @@
     return input;
   }
   
-  function createActionButton(text, className, onclick) {
-    const button = document.createElement('button');
-    const span = createSpan(className, text);
-  
-    button.onclick = onclick;
-    button.appendChild(span);
-  
-    return button;
-  }
-  
   function createEditableTimeCell({
     displayValue,
     inputValues,
-    onSave,
-    onErase,
+    type,
+    runType,
     isGoalAchieved = false,
   }) {
     const td = document.createElement('td');
-    const toggleButton = document.createElement('button');
-    const toggleButtonSpan = document.createElement('span');
+    const tdSpan = document.createElement('span');
     const editDiv = document.createElement('div');
     const inputs = inputValues.map(createTimeInput);
   
-    toggleButton.classList = 'block';
-    toggleButtonSpan.textContent = displayValue;
+    td.setAttribute('editable', 'true');
+    td.setAttribute('data-type', type);
+    td.setAttribute('data-run-type', runType);
+    td.classList = 'text-center';
+    tdSpan.textContent = displayValue;
   
     if (isGoalAchieved) {
-      toggleButtonSpan.classList = 'text-green';
+      tdSpan.classList = 'text-green';
     }
-  
-    toggleButton.onclick = () => {
-      closeActiveEdits();
-  
-      inputs.forEach((input, index) => {
-        input.value = formatTimeMask(toggleButton.textContent.split(' + ')[index]);
-        input.maxLength = input.value[0] === '-' ? 8 : 7;
-      });
-  
-      toggleButton.style.display = 'none';
-      editDiv.style.display = 'flex';
-    };
   
     editDiv.style.display = 'none';
     editDiv.style.justifyContent = 'center';
   
-    const saveButton = createActionButton('S', 'text-green', () => onSave({
-      td,
-      toggleButton,
-      toggleButtonSpan,
-      editDiv,
-      inputs,
-    }));
-
-    const cancelButton = createActionButton('X', 'text-orange', () => {
-      toggleButton.style.display = 'block';
-      editDiv.style.display = 'none';
-    });
-  
-    const eraseButton = createActionButton('E', 'text-red', () => onErase({
-      td,
-      toggleButton,
-      toggleButtonSpan,
-      editDiv,
-      inputs,
-    }));
-  
-    editDiv.append(...inputs, saveButton, cancelButton, eraseButton);
-    toggleButton.appendChild(toggleButtonSpan);
-    td.append(toggleButton, editDiv);
+    editDiv.append(...inputs);
+    td.append(tdSpan, editDiv);
   
     return td;
   }
@@ -381,47 +489,8 @@
         inputValues: type === 'bestPace'
           ? formattedTime.split(' + ')
           : [formattedTime],
-        onSave: ({ toggleButton, toggleButtonSpan, editDiv, inputs }) => {
-          const parsedTime = parseTimeInput(inputs[0].value);
-          const parsedTime2 = parseTimeInput(inputs[1]?.value);
-  
-          if ((type === 'bestPace' && parsedTime2 === 0) || parsedTime === 0) {
-            return;
-          }
-  
-          saveTime({
-            mode: STATE.selectedMode,
-            track: STATE.selectedTrack,
-            category: STATE.selectedCategory,
-            engine: STATE.selectedEngine,
-            type,
-            time: type === 'bestPace' ? [parsedTime, parsedTime2] : parsedTime,
-          });
-  
-          toggleButtonSpan.textContent = type === 'bestPace'
-            ? formatPace([parsedTime, parsedTime2])
-            : inputs[0].value;
-  
-          toggleButton.style.display = 'block';
-          editDiv.style.display = 'none';
-        },
-        onErase: ({ toggleButton, toggleButtonSpan, editDiv }) => {
-          saveTime({
-            mode: STATE.selectedMode,
-            track: STATE.selectedTrack,
-            category: STATE.selectedCategory,
-            engine: STATE.selectedEngine,
-            type,
-            time: null,
-          });
-  
-          toggleButtonSpan.textContent = type === 'bestPace'
-            ? formatPace(null)
-            : '-:--.--';
-  
-          toggleButton.style.display = 'block';
-          editDiv.style.display = 'none';
-        },
+        type: type,
+        runType: 'grind',
       });
   
       titleTd.classList = 'text-right';
@@ -512,42 +581,8 @@
       displayValue: formattedTime,
       inputValues: [formattedTime],
       isGoalAchieved: type === 'goal' && isGoalAchieved,
-      onSave: ({ toggleButton, toggleButtonSpan, editDiv, inputs }) => {
-        const parsedTime = parseTimeInput(inputs[0].value);
-  
-        if (parsedTime === 0) {
-          return;
-        }
-  
-        saveTime({
-          mode: STATE.selectedMode,
-          track: STATE.selectedTrack,
-          category: STATE.selectedCategory,
-          engine: STATE.selectedEngine,
-          runType,
-          type,
-          time: parsedTime,
-        });
-  
-        toggleButtonSpan.textContent = inputs[0].value;
-        toggleButton.style.display = 'block';
-        editDiv.style.display = 'none';
-      },
-      onErase: ({ toggleButton, toggleButtonSpan, editDiv }) => {
-        saveTime({
-          mode: STATE.selectedMode,
-          track: STATE.selectedTrack,
-          category: STATE.selectedCategory,
-          engine: STATE.selectedEngine,
-          runType,
-          type,
-          time: null,
-        });
-  
-        toggleButtonSpan.textContent = '-:--.--';
-        toggleButton.style.display = 'block';
-        editDiv.style.display = 'none';
-      },
+      type: type,
+      runType: runType
     });
   }
   

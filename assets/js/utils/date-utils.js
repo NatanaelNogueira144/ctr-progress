@@ -58,5 +58,5 @@ function formatOptionalTime(value, fallback = '-:--.--') {
 }
 
 function formatPace(pace) {
-  return pace?.length ? pace.map(formatTime).join(' + ') : '-:--.-- + -:--.--';
+  return pace?.length ? pace.map((time) => formatOptionalTime(time)).join(' + ') : '-:--.-- + -:--.--';
 }

@@ -78,6 +78,8 @@ body {
 }
 
 body {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
   height: 100vh;
   font-family: var(--font-display);
@@ -168,6 +170,13 @@ ul {
   text-align: right;
 }
 
+.fs-lg {
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
+  stroke-width: var(--stroke-width-lg);
+  background-size: var(--background-size-title);
+}
+
 .background-wrapper,
 .transparent-background-wrapper {
   position: absolute;
@@ -234,6 +243,19 @@ input {
 
 button.block {
   width: 100%;
+}
+
+button.btn-action {
+  width: 60px;
+  height: 60px;
+  border: var(--border-width-md) ridge var(--color-border);
+  border-radius: 100%;
+  opacity: .3;
+  transition: all ease 0.2s;
+}
+
+button.btn-action:hover {
+  opacity: 1;
 }
 
 button:hover {
@@ -341,6 +363,16 @@ input[type="file"] {
 
 .gap-sm {
   gap: var(--space-sm);
+}
+
+.footer {
+  display: flex;
+  margin-bottom: auto;
+  justify-content: flex-end;
+}
+
+.d-none {
+  display: none;
 }
 
 @keyframes alternateColors {
