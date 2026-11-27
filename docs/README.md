@@ -31,6 +31,7 @@ For each selected combination, the overlay can display:
 - Goal times
 - Current world record times (the user must feed the tool with these)
 - Current grind metrics
+- Customizable extra data
 
 ## Getting Started
 
@@ -84,7 +85,7 @@ Typical workflow:
 2. Select the **track**.
 3. Select the **category**.
 4. Select the **engine**.
-5. Update your PBs, goals, WRs, and grind times directly in the interface.
+5. Update your PBs, goals, WRs, grind times and extra data directly in the interface.
 
 ### OBS setup
 
@@ -128,6 +129,7 @@ The exported files include:
 - Goal times
 - World record times
 - Grind performance metrics
+- Customizable extra data
 
 Exported files can be stored as backups or imported into another browser running CTR Progress.
 
@@ -160,6 +162,7 @@ This includes:
 - Goal times
 - World record times
 - Current grind data
+- Customizable extra data
 
 Because the data is stored locally, progress will remain available in the same browser unless the browser storage is cleared.
 
@@ -179,8 +182,6 @@ Possible future improvements:
 
 - Standards inclusion
 - Session timer and grinds details
-- Authentication
-- Sync data between browsers
 
 ## Author
 

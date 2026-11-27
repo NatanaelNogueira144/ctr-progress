@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-27
+
+### Added
+
+- Added extra data table to the `/main` page.
+
+### Changed
+
+- Changed single data edit to bulk edit on `/main` page.
+
 ## [0.1.3] - 2026-10-23
 
 ### Added
