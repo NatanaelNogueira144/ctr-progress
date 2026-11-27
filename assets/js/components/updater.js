@@ -1,5 +1,5 @@
 (function () {
-  const CURRENT_VERSION = '0.1.3';
+  const CURRENT_VERSION = '0.1.4';
 
   const STORAGE_KEYS = {
     settings: SETTINGS_KEY,
@@ -8,143 +8,185 @@
     version: VERSION_KEY,
   };
 
-  function renameKeys(value, renames) {
-    if (Array.isArray(value)) {
-      return value.map(item => renameKeys(item, renames));
+  function v0dot1dot3({ settings, data, selected, version }) {
+    function renameKeys(value, renames) {
+      if (Array.isArray(value)) {
+        return value.map(item => renameKeys(item, renames));
+      }
+  
+      if (value === null || typeof value !== 'object') {
+        return value;
+      }
+  
+      return Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [
+          renames[key] ?? key,
+          renameKeys(item, renames),
+        ])
+      );
     }
-
-    if (value === null || typeof value !== 'object') {
-      return value;
+  
+    function migrateSettings(settings) {
+      const {
+        transparentBackground,
+        ...rest
+      } = settings;
+  
+      return {
+        background: transparentBackground
+          ? 'transparent'
+          : 'animated',
+        ...rest,
+      };
     }
-
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        renames[key] ?? key,
-        renameKeys(item, renames),
-      ])
-    );
-  }
-
-  function migrateSettings(settings) {
-    const {
-      transparentBackground,
-      ...rest
-    } = settings;
+  
+    function migrateData(data) {
+      const skiplessTracks = new Set([
+        "Roo's Tubes",
+        'Tiger Temple',
+        'Coco Park',
+        'Mystery Caves',
+        'Sewer Speedway',
+        'Dingo Canyon',
+        'Dragon Mines',
+        'Cortex Castle',
+        'N. Gin Labs',
+        'Turbo Track',
+      ]);
+  
+      const classicSkipsTracks = new Set([
+        'Blizzard Bluff',
+        'Polar Pass',
+      ]);
+  
+      const renames = {
+        'No Restriction': 'All Skips',
+        'Grind Best': 'All Engines',
+        categories: 'runTypes',
+        Classic: 'Classic Skips',
+      };
+  
+      const migratedData = {};
+  
+      for (const [mode, tracks] of Object.entries(data ?? {})) {
+        migratedData[mode] = {};
+  
+        for (const [track, restrictions] of Object.entries(tracks ?? {})) {
+          const migratedRestrictions = {};
+  
+          for (const [restriction, engines] of Object.entries(
+            restrictions ?? {}
+          )) {
+            let newRestriction = restriction;
+  
+            if (skiplessTracks.has(track)) {
+              if (
+                restriction === 'No Restriction' ||
+                restriction === 'All Skips'
+              ) {
+                newRestriction = 'Skipless';
+              }
+            } else if (track === 'Crash Cove') {
+              if (
+                restriction === 'Classic' ||
+                restriction === 'Classic Skips'
+              ) {
+                newRestriction = 'All Skips';
+              }
+            } else if (classicSkipsTracks.has(track)) {
+              if (
+                restriction === 'No Restriction' ||
+                restriction === 'All Skips'
+              ) {
+                newRestriction = 'Classic Skips';
+              }
+            }
+  
+            const renamedEngines = renameKeys(engines, renames);
+  
+            migratedRestrictions[newRestriction] = {
+              ...(migratedRestrictions[newRestriction] ?? {}),
+              ...renamedEngines,
+            };
+          }
+  
+          migratedData[mode][track] = migratedRestrictions;
+        }
+      }
+  
+      return migratedData;
+    }
+  
+    function migrateSelected(selected) {
+      const {
+        restriction,
+        engine,
+        ...rest
+      } = selected;
+  
+      const categoryRenames = {
+        'No Restriction': 'All Skips',
+        Classic: 'Classic Skips',
+      };
+  
+      return {
+        ...rest,
+        category:
+          categoryRenames[restriction] ?? restriction,
+        engine:
+          engine === 'Grind Best'
+            ? 'All Engines'
+            : engine,
+      };
+    }
 
     return {
-      background: transparentBackground
-        ? 'transparent'
-        : 'animated',
-      ...rest,
+      settings: migrateSettings(settings),
+      data: migrateData(data),
+      selected: migrateSelected(selected),
     };
   }
 
-  function migrateData(data) {
-    const skiplessTracks = new Set([
-      "Roo's Tubes",
-      'Tiger Temple',
-      'Coco Park',
-      'Mystery Caves',
-      'Sewer Speedway',
-      'Dingo Canyon',
-      'Dragon Mines',
-      'Cortex Castle',
-      'N. Gin Labs',
-      'Turbo Track',
-    ]);
+  function v0dot1dot4({ settings, data, selected, version }) {
+    if (version === '0.1.2') {
+      v0dot1dot3({ settings, data, selected, version });
+    }
 
-    const classicSkipsTracks = new Set([
-      'Blizzard Bluff',
-      'Polar Pass',
-    ]);
+    function migrateData(data) {
+      const migratedData = {};
 
-    const renames = {
-      'No Restriction': 'All Skips',
-      'Grind Best': 'All Engines',
-      categories: 'runTypes',
-      Classic: 'Classic Skips',
-    };
+      for (const [mode, tracks] of Object.entries(data ?? {})) {
+        migratedData[mode] = {};
+  
+        for (const [track, categories] of Object.entries(tracks ?? {})) {
+          migratedData[mode][track] = {};
+  
+          for (const [category, engines] of Object.entries(categories ?? {})) {
+            migratedData[mode][track][category] = {};
 
-    const migratedData = {};
-
-    for (const [mode, tracks] of Object.entries(data ?? {})) {
-      migratedData[mode] = {};
-
-      for (const [track, restrictions] of Object.entries(tracks ?? {})) {
-        const migratedRestrictions = {};
-
-        for (const [restriction, engines] of Object.entries(
-          restrictions ?? {}
-        )) {
-          let newRestriction = restriction;
-
-          if (skiplessTracks.has(track)) {
-            if (
-              restriction === 'No Restriction' ||
-              restriction === 'All Skips'
-            ) {
-              newRestriction = 'Skipless';
-            }
-          } else if (track === 'Crash Cove') {
-            if (
-              restriction === 'Classic' ||
-              restriction === 'Classic Skips'
-            ) {
-              newRestriction = 'All Skips';
-            }
-          } else if (classicSkipsTracks.has(track)) {
-            if (
-              restriction === 'No Restriction' ||
-              restriction === 'All Skips'
-            ) {
-              newRestriction = 'Classic Skips';
+            for (const [engine, collections] of Object.entries(engines ?? {})) {
+              migratedData[mode][track][category][engine] = {
+                ...collections,
+                extras: []
+              };
             }
           }
-
-          const renamedEngines = renameKeys(engines, renames);
-
-          migratedRestrictions[newRestriction] = {
-            ...(migratedRestrictions[newRestriction] ?? {}),
-            ...renamedEngines,
-          };
         }
-
-        migratedData[mode][track] = migratedRestrictions;
       }
+
+      return migratedData;
     }
 
-    return migratedData;
-  }
-
-  function migrateSelected(selected) {
-    const {
-      restriction,
-      engine,
-      ...rest
-    } = selected;
-
-    const categoryRenames = {
-      'No Restriction': 'All Skips',
-      Classic: 'Classic Skips',
-    };
-
     return {
-      ...rest,
-      category:
-        categoryRenames[restriction] ?? restriction,
-      engine:
-        engine === 'Grind Best'
-          ? 'All Engines'
-          : engine,
+      settings: settings,
+      data: migrateData(data),
+      selected: selected,
     };
   }
 
   const MIGRATIONS = {
-    '0.1.3': ({ settings, data, selected }) => ({
-      settings: migrateSettings(settings),
-      data: migrateData(data),
-      selected: migrateSelected(selected),
-    }),
+    '0.1.3': v0dot1dot3,
+    '0.1.4': v0dot1dot4
   };
 
   function updateStorage() {
@@ -166,6 +208,7 @@
         settings,
         data,
         selected,
+        version
       }));
 
       version = CURRENT_VERSION;
