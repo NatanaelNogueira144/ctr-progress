@@ -59,6 +59,7 @@
   --border-width-md: 3px;
 
   --logo-width: 128px;
+  --input-text-width: 120px;
   --input-ctrtime-width: 80px;
 
   --transition-default: background-color 0.5s ease;
@@ -171,10 +172,10 @@ ul {
 }
 
 .fs-lg {
-  font-size: var(--font-size-title);
-  line-height: var(--line-height-title);
+  font-size: var(--font-size-subtitle);
+  line-height: var(--line-height-subtitle);
   stroke-width: var(--stroke-width-lg);
-  background-size: var(--background-size-title);
+  background-size: var(--background-size-subtitle);
 }
 
 .background-wrapper,
@@ -221,6 +222,7 @@ table {
   border-radius: var(--radius-sm);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-card);
+  table-layout: fixed;
 }
 
 table th {
@@ -246,8 +248,8 @@ button.block {
 }
 
 button.btn-action {
-  width: 60px;
-  height: 60px;
+  width: 45px;
+  height: 45px;
   border: var(--border-width-md) ridge var(--color-border);
   border-radius: 100%;
   opacity: .3;
@@ -293,6 +295,11 @@ input {
   background-clip: text;
   -webkit-background-clip: text;
   border-bottom: var(--border-width-sm) solid var(--color-input-border);
+}
+
+input[type='text'] {
+  min-width: 100%;
+  width: var(--input-text-width);
 }
 
 input[type='ctrtime'] {
@@ -366,9 +373,10 @@ input[type="file"] {
 }
 
 .footer {
+  position: absolute;
+  bottom: 0;
+  right: 0;
   display: flex;
-  margin-bottom: auto;
-  justify-content: flex-end;
 }
 
 .d-none {

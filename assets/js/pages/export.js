@@ -3,7 +3,7 @@
     category: {
       fileName: "CTRProgressCategoryData",
       sheetName: "CTR Progress Category",
-      collection: "categories",
+      collection: "runTypes",
       headers: [
         "Mode",
         "Track",
@@ -53,6 +53,30 @@
         { wch: 15 }
       ],
       getRows: getGrindRows
+    },
+    extras: {
+      fileName: "CTRProgressExtrasData",
+      sheetName: "CTR Progress Extras",
+      collection: "extras",
+      headers: [
+        "Mode",
+        "Track",
+        "Category",
+        "Engine",
+        "Data",
+        "Value",
+        "Is Hidden"
+      ],
+      columnWidths: [
+        { wch: 15 },
+        { wch: 20 },
+        { wch: 20 },
+        { wch: 15 },
+        { wch: 20 },
+        { wch: 20 },
+        { wch: 15 }
+      ],
+      getRows: getExtrasRows
     }
   };
 
@@ -82,7 +106,7 @@
   function getRunTypeRows(data) {
     const rows = [];
 
-    forEachMetric(data, "categories", ({
+    forEachMetric(data, "runTypes", ({
       mode,
       track,
       category,
@@ -127,6 +151,30 @@
         metrics.bestPace
           ? formatPace(metrics.bestPace)
           : null
+      ]);
+    });
+
+    return rows;
+  }
+
+  function getExtrasRows(data) {
+    const rows = [];
+
+    forEachMetric(data, "extras", ({
+      mode,
+      track,
+      category,
+      engine,
+      metrics
+    }) => {
+      rows.push([
+        mode,
+        track,
+        category,
+        engine,
+        metrics.key,
+        metrics.value,
+        metrics.isHidden,
       ]);
     });
 
@@ -222,4 +270,6 @@
   bindExportButton("export-category-xlsx-button", "xlsx", EXPORTS.category, data);
   bindExportButton("export-grind-csv-button", "csv", EXPORTS.grind, data);
   bindExportButton("export-grind-xlsx-button", "xlsx", EXPORTS.grind, data);
+  bindExportButton("export-extras-csv-button", "csv", EXPORTS.extras, data);
+  bindExportButton("export-extras-xlsx-button", "xlsx", EXPORTS.extras, data);
 })();

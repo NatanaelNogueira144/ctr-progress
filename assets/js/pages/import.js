@@ -24,6 +24,16 @@
     "Best Pace"
   ];
 
+  const EXTRAS_HEADERS = [
+    "Mode",
+    "Track",
+    "Category",
+    "Engine",
+    "Data",
+    "Value",
+    "Is Hidden"
+  ];
+
   function parseCsv(csvContent) {
     const rows = [];
     let row = [];
@@ -135,13 +145,15 @@
     data[row.Mode][row.Track][row.Category] ??= {};
     data[row.Mode][row.Track][row.Category][row.Engine] ??= {
       runTypes: {},
-      grinds: []
+      grinds: [],
+      extras: []
     };
 
     const engine = data[row.Mode][row.Track][row.Category][row.Engine];
 
     engine.runTypes ??= {};
     engine.grinds ??= [];
+    engine.extras ??= [];
 
     return engine;
   }
@@ -188,6 +200,27 @@
         bestLapInCourse: parseTime(row["Best Lap in Course"]),
         bestSL: parseTime(row["Best SL"]),
         bestPace: parsePace(row["Best Pace"])
+      });
+    }
+  }
+
+  function importExtrasRows(data, rows) {
+    for (const row of rows) {
+      if (
+        !row.Mode ||
+        !row.Track ||
+        !row.Category ||
+        !row.Engine
+      ) {
+        continue;
+      }
+
+      const engine = getEngine(data, row);
+
+      engine.extras.push({
+        key: row["Data"],
+        value: row["Value"],
+        isHidden: row["Is Hidden"] === 'true' ? true : false
       });
     }
   }
@@ -264,5 +297,11 @@
     "import-grind-csv",
     importGrindRows,
     "Grind data imported successfully."
+  );
+
+  bindImportButton(
+    "import-extras-csv",
+    importExtrasRows,
+    "Extras data imported successfully."
   );
 })();

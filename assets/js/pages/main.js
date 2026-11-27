@@ -39,7 +39,7 @@
     editButton: document.getElementById('edit-button'),
     saveButton: document.getElementById('save-button'),
     cancelButton: document.getElementById('cancel-button'),
-    extrasButtonCard: document.getElementById('extras-button-card')
+    extrasButton: document.getElementById('extras-button')
   };
   
   function saveState() {
@@ -125,6 +125,7 @@
   function startEditMode() {
     DOM.saveButton.classList.remove('d-none');
     DOM.cancelButton.classList.remove('d-none');
+    DOM.extrasButton.classList.remove('d-none');
     DOM.editButton.classList.add('d-none');
 
     disableSelectors();
@@ -137,8 +138,12 @@
       const editDiv = td.querySelector('div');
 
       inputs.forEach((input, index) => {
-        input.value = formatTimeMask(span.textContent.split(' + ')[index]);
-        input.maxLength = input.value[0] === '-' ? 8 : 7;
+        if (input.getAttribute('type') === 'ctrtime') {
+          input.value = formatTimeMask(span.textContent.split(' + ')[index]);
+          input.maxLength = input.value[0] === '-' ? 8 : 7;
+        } else {
+          input.value = span.textContent;
+        }
       });
   
       span.style.display = 'none';
@@ -146,11 +151,38 @@
     };
 
     editables.forEach(setEditables);
+
+    const extrasEditables = DOM.extrasTable.querySelectorAll('td[editable]');
+    extrasEditables.forEach((td) => {
+      td.parentElement.style.display = null;
+      td.style.display = null;
+    });
+
+    const extrasActionsTds = DOM.extrasTable.querySelectorAll('tr td:nth-child(3)');
+    extrasActionsTds.forEach((td) => {
+      td.style.display = null;
+    });
+  }
+
+  function saveExtraData(data = {
+    mode: STATE.selectedMode,
+    track: STATE.selectedTrack,
+    category: STATE.selectedCategory,
+    engine: STATE.selectedEngine,
+    pairs
+  }) {
+    const { mode, track, category, engine, pairs } = data;
+    const metrics = ensureMetricsRoot(STATE.data, mode, track, category, engine);
+
+    metrics.extras = pairs;
+  
+    writeStorage(DATA_KEY, STATE.data);
   }
 
   function saveEditModeChanges() {
     DOM.saveButton.classList.add('d-none');
     DOM.cancelButton.classList.add('d-none');
+    DOM.extrasButton.classList.add('d-none');
     DOM.editButton.classList.remove('d-none');
 
     enableSelectors();
@@ -158,6 +190,7 @@
     const milestonesEditables = DOM.milestonesTable.querySelectorAll('td[editable]');
     const grindEditables = DOM.grindTable.querySelectorAll('td[editable]');
     const extrasEditables = DOM.extrasTable.querySelectorAll('td[editable]');
+    const extrasActionsTds = DOM.extrasTable.querySelectorAll('tr td:nth-child(3)');
 
     milestonesEditables.forEach((td) => {
       const span = td.querySelector('span');
@@ -211,19 +244,55 @@
       editDiv.style.display = 'none';
     });
 
-    extrasEditables.forEach((td) => {
-      // TODO: implement extra editable save function
+    let pairs = [];
+    extrasEditables.forEach((td, index) => {
+      const span = td.querySelector('span');
+      const input = td.querySelector('input');
+      const editDiv = td.querySelector('div');
+      const isHidden = td.style.opacity == 0.3;
+
+      if (index % 2 === 0) {
+        pairs.push({
+          key: input.value,
+          value: '',
+          isHidden: isHidden,
+        });
+      } else {
+        pairs[pairs.length - 1].value = input.value;
+      }
+
+      if (isHidden) {
+        td.style.display = 'none';
+      }
+
+      span.textContent = input.value;
+      span.style.display = 'block';
+      editDiv.style.display = 'none';
+    });
+
+    saveExtraData({
+      mode: STATE.selectedMode,
+      track: STATE.selectedTrack,
+      category: STATE.selectedCategory,
+      engine: STATE.selectedEngine,
+      pairs: pairs,
+    });
+
+    extrasActionsTds.forEach((td) => {
+      td.style.display = 'none';
     });
   }
 
   function quitEditMode() {
     DOM.saveButton.classList.add('d-none');
     DOM.cancelButton.classList.add('d-none');
+    DOM.extrasButton.classList.add('d-none');
     DOM.editButton.classList.remove('d-none');
 
     enableSelectors();
 
     const editables = getAllEditables();
+    const extrasActionsTds = DOM.extrasTable.querySelectorAll('tr td:nth-child(3)');
 
     const quitEditables = (td) => {
       const span = td.querySelector('span');
@@ -234,6 +303,154 @@
     };
 
     editables.forEach(quitEditables);
+    extrasActionsTds.forEach((td) => {
+      td.style.display = 'none';
+    });
+
+    const metrics = getCurrentMetrics();
+    renderExtrasTable(metrics?.extras);
+  }
+
+  function createExtrasTable(extras = []) {
+    const table = document.createElement('table');
+    const tbody = document.createElement('tbody');
+
+    if (extras.length != 0) {
+      extras.forEach((extra) => tbody.append(createExtraRow(extra)));
+    } else {
+      table.style.display = 'none';
+    }
+
+    table.append(tbody);
+
+    return table;
+  }
+
+  function createTextInput(value) {
+    const input = document.createElement('input');
+    input.setAttribute('type', 'text');
+    input.value = value;
+  
+    return input;
+  }
+
+  function createEditableCell({
+    displayValue,
+    inputValue,
+    showEdit = false,
+    textAlignment = 'center',
+    textColor = 'white'
+  }) {
+    const td = document.createElement('td');
+    const tdSpan = document.createElement('span');
+    const editDiv = document.createElement('div');
+    const input = createTextInput(inputValue);
+  
+    td.setAttribute('editable', 'true');
+    td.classList = 'text-' + textAlignment;
+    tdSpan.textContent = displayValue;
+    tdSpan.classList = 'text-' + textColor;
+    
+    if (showEdit === false) {
+      editDiv.style.display = 'none';
+    } else {
+      tdSpan.style.display = 'none';
+    }
+
+    editDiv.style.justifyContent = 'center';
+  
+    editDiv.append(input);
+    td.append(tdSpan, editDiv);
+  
+    return td;
+  }
+
+  function createRowActionButton(text, className, onclick) {
+    const button = document.createElement('button');
+    const span = createSpan(className, text);
+  
+    button.onclick = onclick;
+    button.appendChild(span);
+  
+    return button;
+  }
+
+  function createExtraRow(data = {
+    key: 'Extra Data',
+    value: 'Value',
+    isHidden: false,
+    showEdit: false,
+  }) {
+    const { key, value, isHidden, showEdit } = data;
+    
+    const tr = document.createElement('tr');
+    const dataTd = createEditableCell({ 
+      displayValue: key, 
+      inputValue: key,
+      showEdit: showEdit,
+      textAlignment: 'right',
+      textColor: 'orange'
+    });
+    const dataValueTd = createEditableCell({ 
+      displayValue: value, 
+      inputValue: value,
+      showEdit: showEdit
+    });
+    const actionsTd = document.createElement('td');
+
+    const showButton = createRowActionButton('S', 'text-white', () => {
+      dataTd.style.opacity = 1;
+      dataValueTd.style.opacity = 1;
+
+      showButton.style.display = 'none';
+      hideButton.style.display = 'inline';
+    });
+
+    const hideButton = createRowActionButton('H', 'text-white', () => {
+      dataTd.style.opacity = 0.3;
+      dataValueTd.style.opacity = 0.3;
+
+      hideButton.style.display = 'none';
+      showButton.style.display = 'inline';
+    });
+    
+    const deleteButton = createRowActionButton('D', 'text-red', () => {
+      tr.remove();
+    });
+
+    if (!isHidden) {
+      showButton.style.display = 'none';
+    } else {
+      hideButton.style.display = 'none';
+      tr.style.display = 'none';
+
+      dataTd.style.opacity = 0.3;
+      dataValueTd.style.opacity = 0.3;
+    }
+
+    if (!showEdit) {
+      actionsTd.style.display = 'none';
+    }
+
+    actionsTd.style.width = '47px';
+    actionsTd.append(showButton, hideButton, deleteButton);
+    tr.append(dataTd, dataValueTd, actionsTd);
+
+    return tr;
+  }
+
+  function addExtraRow() {
+    const table = DOM.extrasTable.querySelector('table');
+    table.style.display = null;
+
+    table.querySelector('tbody').append(
+      createExtraRow({ 
+        key: 'Extra Data',
+        value: 'Value',
+        isHidden: false,
+        showEdit: true 
+      })
+    );
   }
   
   function loadEvents() {
@@ -276,6 +493,10 @@
 
       cycleSelection('selectedEngine', getCurrentEngines());
       commit();
+    };
+
+    DOM.extrasButton.onclick = () => {
+      addExtraRow();
     };
 
     DOM.editButton.onclick = () => {
@@ -356,6 +577,7 @@
       data[mode][track][category][engine] = {
         runTypes: {},
         grinds: [],
+        extras: []
       };
     }
   
@@ -648,6 +870,11 @@
     DOM.milestonesTable.replaceChildren();
     DOM.milestonesTable.appendChild(createMilestonesTable());
   }
+
+  function renderExtrasTable(extras) {
+    DOM.extrasTable.replaceChildren();
+    DOM.extrasTable.appendChild(createExtrasTable(extras));
+  }
   
   function render() {
     const metrics = getCurrentMetrics();
@@ -656,6 +883,7 @@
     renderHeader();
     renderMilestonesTable(metrics?.runTypes);
     renderGrindTable(STATE.selectedMode, grind);
+    renderExtrasTable(metrics?.extras);
   }
   
   function loadData() {
