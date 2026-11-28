@@ -100,232 +100,6 @@
     STATE[key] = getNextElement(values, STATE[key]);
   }
 
-  function getAllEditables() {
-    const milestonesEditables = DOM.milestonesTable.querySelectorAll('td[editable]');
-    const grindEditables = DOM.grindTable.querySelectorAll('td[editable]');
-    const extrasEditables = DOM.extrasTable.querySelectorAll('td[editable]');
-
-    return [...milestonesEditables, ...grindEditables, ...extrasEditables];
-  }
-
-  function disableSelectors() {
-    DOM.mode.parentElement.setAttribute('disabled', 'true');
-    DOM.track.parentElement.setAttribute('disabled', 'true');
-    DOM.category.parentElement.setAttribute('disabled', 'true');
-    DOM.engine.parentElement.setAttribute('disabled', 'true');
-  }
-
-  function enableSelectors() {
-    DOM.mode.parentElement.removeAttribute('disabled');
-    DOM.track.parentElement.removeAttribute('disabled');
-    DOM.category.parentElement.removeAttribute('disabled');
-    DOM.engine.parentElement.removeAttribute('disabled');
-  }
-
-  function startEditMode() {
-    DOM.saveButton.classList.remove('d-none');
-    DOM.cancelButton.classList.remove('d-none');
-    DOM.extrasButton.classList.remove('d-none');
-    DOM.editButton.classList.add('d-none');
-
-    disableSelectors();
-
-    const editables = getAllEditables();
-
-    const setEditables = (td) => {
-      const span = td.querySelector('span');
-      const inputs = td.querySelectorAll('input');
-      const editDiv = td.querySelector('div');
-
-      inputs.forEach((input, index) => {
-        if (input.getAttribute('type') === 'ctrtime') {
-          input.value = formatTimeMask(span.textContent.split(' + ')[index]);
-          input.maxLength = input.value[0] === '-' ? 8 : 7;
-        } else {
-          input.value = span.textContent;
-        }
-      });
-  
-      span.style.display = 'none';
-      editDiv.style.display = 'flex';
-    };
-
-    editables.forEach(setEditables);
-
-    const extrasEditables = DOM.extrasTable.querySelectorAll('td[editable]');
-    extrasEditables.forEach((td) => {
-      td.parentElement.style.display = null;
-      td.style.display = null;
-    });
-
-    const extrasActionsTds = DOM.extrasTable.querySelectorAll('tr td:nth-child(3)');
-    extrasActionsTds.forEach((td) => {
-      td.style.display = null;
-    });
-  }
-
-  function saveExtraData(data = {
-    mode: STATE.selectedMode,
-    track: STATE.selectedTrack,
-    category: STATE.selectedCategory,
-    engine: STATE.selectedEngine,
-    pairs
-  }) {
-    const { mode, track, category, engine, pairs } = data;
-    const metrics = ensureMetricsRoot(STATE.data, mode, track, category, engine);
-
-    metrics.extras = pairs;
-  
-    writeStorage(DATA_KEY, STATE.data);
-  }
-
-  function saveEditModeChanges() {
-    DOM.saveButton.classList.add('d-none');
-    DOM.cancelButton.classList.add('d-none');
-    DOM.extrasButton.classList.add('d-none');
-    DOM.editButton.classList.remove('d-none');
-
-    enableSelectors();
-
-    const milestonesEditables = DOM.milestonesTable.querySelectorAll('td[editable]');
-    const grindEditables = DOM.grindTable.querySelectorAll('td[editable]');
-    const extrasEditables = DOM.extrasTable.querySelectorAll('td[editable]');
-    const extrasActionsTds = DOM.extrasTable.querySelectorAll('tr td:nth-child(3)');
-
-    milestonesEditables.forEach((td) => {
-      const span = td.querySelector('span');
-      const inputs = td.querySelectorAll('input');
-      const editDiv = td.querySelector('div');
-      const type = td.getAttribute('data-type');
-      const runType = td.getAttribute('data-run-type');
-
-      const parsedTime = parseTimeInput(inputs[0].value);
-
-      saveTime({
-        mode: STATE.selectedMode,
-        track: STATE.selectedTrack,
-        category: STATE.selectedCategory,
-        engine: STATE.selectedEngine,
-        runType,
-        type,
-        time: parsedTime === 0 ? null : parsedTime,
-      });
-
-      span.textContent = parsedTime === 0 ? '-:--.--' : inputs[0].value;
-      span.style.display = 'block';
-      editDiv.style.display = 'none';
-    });
-
-    grindEditables.forEach((td) => {
-      const span = td.querySelector('span');
-      const inputs = td.querySelectorAll('input');
-      const editDiv = td.querySelector('div');
-      const type = td.getAttribute('data-type');
-
-      const parsedTime = parseTimeInput(inputs[0].value);
-      const parsedTime2 = parseTimeInput(inputs[1]?.value);
-
-      saveTime({
-        mode: STATE.selectedMode,
-        track: STATE.selectedTrack,
-        category: STATE.selectedCategory,
-        engine: STATE.selectedEngine,
-        type,
-        time: type === 'bestPace' 
-          ? [parsedTime === 0 ? null : parsedTime, parsedTime2 === 0 ? null : parsedTime2] 
-          : (parsedTime === 0 ? null : parsedTime),
-      });
-
-      span.textContent = type === 'bestPace'
-        ? (formatPace([parsedTime === 0 ? null : parsedTime, parsedTime2 === 0 ? null : parsedTime2]))
-        : (parsedTime === 0 ? '-:--.--' : inputs[0].value);
-
-      span.style.display = 'block';
-      editDiv.style.display = 'none';
-    });
-
-    let pairs = [];
-    extrasEditables.forEach((td, index) => {
-      const span = td.querySelector('span');
-      const input = td.querySelector('input');
-      const editDiv = td.querySelector('div');
-      const isHidden = td.style.opacity == 0.3;
-
-      if (index % 2 === 0) {
-        pairs.push({
-          key: input.value,
-          value: '',
-          isHidden: isHidden,
-        });
-      } else {
-        pairs[pairs.length - 1].value = input.value;
-      }
-
-      if (isHidden) {
-        td.style.display = 'none';
-      }
-
-      span.textContent = input.value;
-      span.style.display = 'block';
-      editDiv.style.display = 'none';
-    });
-
-    saveExtraData({
-      mode: STATE.selectedMode,
-      track: STATE.selectedTrack,
-      category: STATE.selectedCategory,
-      engine: STATE.selectedEngine,
-      pairs: pairs,
-    });
-
-    extrasActionsTds.forEach((td) => {
-      td.style.display = 'none';
-    });
-  }
-
-  function quitEditMode() {
-    DOM.saveButton.classList.add('d-none');
-    DOM.cancelButton.classList.add('d-none');
-    DOM.extrasButton.classList.add('d-none');
-    DOM.editButton.classList.remove('d-none');
-
-    enableSelectors();
-
-    const editables = getAllEditables();
-    const extrasActionsTds = DOM.extrasTable.querySelectorAll('tr td:nth-child(3)');
-
-    const quitEditables = (td) => {
-      const span = td.querySelector('span');
-      const editDiv = td.querySelector('div');
-
-      span.style.display = 'block';
-      editDiv.style.display = 'none';
-    };
-
-    editables.forEach(quitEditables);
-    extrasActionsTds.forEach((td) => {
-      td.style.display = 'none';
-    });
-
-    const metrics = getCurrentMetrics();
-    renderExtrasTable(metrics?.extras);
-  }
-
-  function createExtrasTable(extras = []) {
-    const table = document.createElement('table');
-    const tbody = document.createElement('tbody');
-
-    if (extras.length != 0) {
-      extras.forEach((extra) => tbody.append(createExtraRow(extra)));
-    } else {
-      table.style.display = 'none';
-    }
-
-    table.append(tbody);
-
-    return table;
-  }
-
   function createTextInput(value) {
     const input = document.createElement('input');
     input.setAttribute('type', 'text');
@@ -452,6 +226,231 @@
       })
     );
   }
+
+  function createExtrasTable(extras = []) {
+    const table = document.createElement('table');
+    const tbody = document.createElement('tbody');
+
+    if (extras.length != 0) {
+      extras.forEach((extra) => tbody.append(createExtraRow(extra)));
+    } else {
+      table.style.display = 'none';
+    }
+
+    table.append(tbody);
+
+    return table;
+  }
+
+  function renderExtrasTable(extras) {
+    DOM.extrasTable.replaceChildren();
+    DOM.extrasTable.appendChild(createExtrasTable(extras));
+  }
+
+  function disableSelectors() {
+    DOM.mode.parentElement.setAttribute('disabled', 'true');
+    DOM.track.parentElement.setAttribute('disabled', 'true');
+    DOM.category.parentElement.setAttribute('disabled', 'true');
+    DOM.engine.parentElement.setAttribute('disabled', 'true');
+  }
+
+  function getMilestonesEditableTds() {
+    return DOM.milestonesTable.querySelectorAll('td[editable]');
+  }
+
+  function getGrindEditableTds() {
+    return DOM.grindTable.querySelectorAll('td[editable]');
+  }
+
+  function getExtrasEditableTds() {
+    return DOM.extrasTable.querySelectorAll('td[editable]');
+  }
+
+  function getAllEditables() {
+    return [...getMilestonesEditableTds(), ...getGrindEditableTds(), ...getExtrasEditableTds()];
+  }
+
+  function getExtrasActionsTds() {
+    return DOM.extrasTable.querySelectorAll('tr td:nth-child(3)');
+  }
+
+  function startEditMode() {
+    DOM.saveButton.classList.remove('d-none');
+    DOM.cancelButton.classList.remove('d-none');
+    DOM.extrasButton.classList.remove('d-none');
+    DOM.editButton.classList.add('d-none');
+
+    disableSelectors();
+
+    const editables = getAllEditables();
+
+    const setEditables = (td) => {
+      const span = td.querySelector('span');
+      const inputs = td.querySelectorAll('input');
+      const editDiv = td.querySelector('div');
+
+      inputs.forEach((input, index) => {
+        if (input.getAttribute('type') === 'ctrtime') {
+          input.value = formatTimeMask(span.textContent.split(' + ')[index]);
+          input.maxLength = input.value[0] === '-' ? 8 : 7;
+        } else {
+          input.value = span.textContent;
+        }
+      });
+  
+      span.style.display = 'none';
+      editDiv.style.display = 'flex';
+    };
+
+    editables.forEach(setEditables);
+
+    getExtrasEditableTds().forEach((td) => {
+      td.parentElement.style.display = null;
+      td.style.display = null;
+    });
+
+    getExtrasActionsTds().forEach((td) => {
+      td.style.display = null;
+    });
+  }
+
+  function enableSelectors() {
+    DOM.mode.parentElement.removeAttribute('disabled');
+    DOM.track.parentElement.removeAttribute('disabled');
+    DOM.category.parentElement.removeAttribute('disabled');
+    DOM.engine.parentElement.removeAttribute('disabled');
+  }
+
+  function quitEditMode() {
+    const quitEditables = (td) => {
+      const span = td.querySelector('span');
+      const editDiv = td.querySelector('div');
+
+      span.style.display = 'block';
+      editDiv.style.display = 'none';
+    };
+
+    getAllEditables().forEach(quitEditables);
+    getExtrasActionsTds().forEach((td) => {
+      td.style.display = 'none';
+    });
+
+    DOM.saveButton.classList.add('d-none');
+    DOM.cancelButton.classList.add('d-none');
+    DOM.extrasButton.classList.add('d-none');
+    DOM.editButton.classList.remove('d-none');
+
+    enableSelectors();
+  }
+
+  function saveEditModeChanges() {
+    function saveMilestonesData() {
+      getMilestonesEditableTds().forEach((td) => {
+        const span = td.querySelector('span');
+        const inputs = td.querySelectorAll('input');
+        const type = td.getAttribute('data-type');
+        const runType = td.getAttribute('data-run-type');
+  
+        const parsedTime = parseTimeInput(inputs[0].value);
+  
+        saveTime({
+          mode: STATE.selectedMode,
+          track: STATE.selectedTrack,
+          category: STATE.selectedCategory,
+          engine: STATE.selectedEngine,
+          runType,
+          type,
+          time: parsedTime === 0 ? null : parsedTime,
+        });
+  
+        span.textContent = parsedTime === 0 ? '-:--.--' : inputs[0].value;
+      });
+    }
+
+    function saveGrindData() {
+      getGrindEditableTds().forEach((td) => {
+        const span = td.querySelector('span');
+        const inputs = td.querySelectorAll('input');
+        const type = td.getAttribute('data-type');
+  
+        const parsedTime = parseTimeInput(inputs[0].value);
+        const parsedTime2 = parseTimeInput(inputs[1]?.value);
+  
+        saveTime({
+          mode: STATE.selectedMode,
+          track: STATE.selectedTrack,
+          category: STATE.selectedCategory,
+          engine: STATE.selectedEngine,
+          type,
+          time: type === 'bestPace' 
+            ? [parsedTime === 0 ? null : parsedTime, parsedTime2 === 0 ? null : parsedTime2] 
+            : (parsedTime === 0 ? null : parsedTime),
+        });
+  
+        span.textContent = type === 'bestPace'
+          ? (formatPace([parsedTime === 0 ? null : parsedTime, parsedTime2 === 0 ? null : parsedTime2]))
+          : (parsedTime === 0 ? '-:--.--' : inputs[0].value);
+      });
+    }
+
+    function saveExtraData(data = {
+      mode: STATE.selectedMode,
+      track: STATE.selectedTrack,
+      category: STATE.selectedCategory,
+      engine: STATE.selectedEngine,
+      pairs
+    }) {
+      const { mode, track, category, engine, pairs } = data;
+      const metrics = ensureMetricsRoot(STATE.data, mode, track, category, engine);
+
+      metrics.extras = pairs;
+    
+      writeStorage(DATA_KEY, STATE.data);
+    }
+
+    function saveExtrasData() {
+      const pairs = [];
+      getExtrasEditableTds().forEach((td, index) => {
+        const span = td.querySelector('span');
+        const input = td.querySelector('input');
+        const isHidden = td.style.opacity == 0.3;
+  
+        if (index % 2 === 0) {
+          pairs.push({
+            key: input.value,
+            value: '',
+            isHidden: isHidden,
+          });
+        } else {
+          pairs[pairs.length - 1].value = input.value;
+        }
+  
+        if (isHidden) {
+          td.style.display = 'none';
+        }
+  
+        span.textContent = input.value;
+      });
+  
+      saveExtraData({
+        mode: STATE.selectedMode,
+        track: STATE.selectedTrack,
+        category: STATE.selectedCategory,
+        engine: STATE.selectedEngine,
+        pairs: pairs,
+      });
+    }
+
+    saveMilestonesData();
+    saveGrindData();
+    saveExtrasData();
+    quitEditMode();
+  }
+
+  function cancelEditModeChanges() {
+    renderExtrasTable(getCurrentMetrics()?.extras);
+    quitEditMode();
+  }
   
   function loadEvents() {
     DOM.mode.parentElement.onclick = () => {
@@ -495,21 +494,10 @@
       commit();
     };
 
-    DOM.extrasButton.onclick = () => {
-      addExtraRow();
-    };
-
-    DOM.editButton.onclick = () => {
-      startEditMode();
-    };
-
-    DOM.saveButton.onclick = () => {
-      saveEditModeChanges();
-    };
-
-    DOM.cancelButton.onclick = () => {
-      quitEditMode();
-    };
+    DOM.extrasButton.onclick = addExtraRow;
+    DOM.editButton.onclick = startEditMode;
+    DOM.saveButton.onclick = saveEditModeChanges;
+    DOM.cancelButton.onclick = cancelEditModeChanges;
   }
   
   function renderHeader() {
@@ -869,11 +857,6 @@
   
     DOM.milestonesTable.replaceChildren();
     DOM.milestonesTable.appendChild(createMilestonesTable());
-  }
-
-  function renderExtrasTable(extras) {
-    DOM.extrasTable.replaceChildren();
-    DOM.extrasTable.appendChild(createExtrasTable(extras));
   }
   
   function render() {
